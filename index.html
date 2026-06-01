@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Painel Rotativo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; width: 100%; overflow: hidden; font-family: Arial, sans-serif; background: #000; color: #fff; }
+  #config { position: fixed; inset: 0; z-index: 10; background: linear-gradient(135deg, #1e3c72, #2a5298); display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
+  .card { background: #fff; color: #222; border-radius: 14px; padding: 28px; width: 100%; max-width: 780px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .card h1 { font-size: 22px; margin-bottom: 6px; }
+  .card .sub { color: #666; font-size: 14px; margin-bottom: 20px; }
+  .row { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .row .idx { width: 28px; height: 28px; border-radius: 50%; background: #2a5298; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; flex-shrink: 0; }
+  .row input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
+  .row input[type="number"] { width: 90px; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
+  .opts { margin-top: 18px; padding-top: 18px; border-top: 1px solid #eee; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
+  .opts .field { display: flex; align-items: center; gap: 8px; }
+  .btns { margin-top: 22px; display: flex; gap: 10px; justify-content: flex-end; }
+  button { padding: 11px 22px; border: 0; border-radius: 8px; font-size: 15px; cursor: pointer; font-weight: 600; }
+  .btn-primary { background: #2a5298; color: #fff; }
+  .btn-secondary { background: #e5e7eb; color: #111; }
+  .btn-danger { background: #dc2626; color: #fff; }
+  .hint { color: #888; font-size: 12px; margin-top: 16px; display: block; }
+  #viewer { position: fixed; inset: 0; background: #000; }
+  #viewer iframe { width: 100%; height: 100%; border: 0; }
+  #topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 5; background: rgba(0,0,0,.6); color: #fff; padding: 6px 14px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; opacity: 0; transition: opacity .3s; }
+  body:hover #topbar { opacity: 1; }
+  #topbar button { padding: 5px 12px; font-size: 12px; }
+  .progress { position: fixed; bottom: 0; left: 0; height: 3px; background: #3b82f6; width: 0%; z-index: 6; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="config">
+  <div class="card">
+    <h1>Painel Rotativo - Google Sheets</h1>
+    <p class="sub">Cadastre de 1 a 5 paginas e defina o tempo de exibicao.</p>
+
+    <div class="row"><div class="idx">1</div><input type="text" id="url1" placeholder="Cole aqui a URL da planilha 1"><input type="number" id="t1" min="3" value="30"><label>seg</label></div>
+    <div class="row"><div class="idx">2</div><input type="text" id="url2" placeholder="Cole aqui a URL da planilha 2"><input type="number" id="t2" min="3" value="30"><label>seg</label></div>
+    <div class="row" id="row3"><div class="idx">3</div><input type="text" id="url3" placeholder="Cole aqui a URL da planilha 3"><input type="number" id="t3" min="3" value="30"><label>seg</label></div>
+    <div class="row" id="row4"><div class="idx">4</div><input type="text" id="url4" placeholder="Cole aqui a URL da planilha 4"><input type="number" id="t4" min="3" value="30"><label>seg</label></div>
+    <div class="row" id="row5"><div class="idx">5</div><input type="text" id="url5" placeholder="Cole aqui a URL da planilha 5"><input type="number" id="t5" min="3" value="30"><label>seg</label></div>
+
+    <div class="opts">
+      <div class="field"><label for="count">Quantas paginas exibir:</label><input type="number" id="count" min="1" max="5" value="3"></div>
+      <div class="field"><input type="checkbox" id="sameTime" checked><label for="sameTime">Usar o mesmo tempo para todas</label></div>
+      <div class="field"><label for="globalTime">Tempo (segundos):</label><input type="number" id="globalTime" min="3" value="30"></div>
+    </div>
+
+    <div class="btns">
+      <button class="btn-secondary" id="btnClear">Limpar</button>
+      <button class="btn-primary" id="btnStart">Iniciar apresentacao</button>
+    </div>
+
+    <span class="hint">Dica: no Google Sheets va em Arquivo - Compartilhar - Publicar na web. Pressione ESC durante a apresentacao para voltar.</span>
+  </div>
+</div>
+
+<div id="viewer" class="hidden">
+  <div id="topbar">
+    <span id="status">Pagina 1</span>
+    <div>
+      <button class="btn-secondary" id="btnPrev">&lt;</button>
+      <button class="btn-secondary" id="btnPause">Pausar</button>
+      <button class="btn-secondary" id="btnNext">&gt;</button>
+      <button class="btn-danger" id="btnStop">Configurar</button>
+      <button class="btn-secondary" id="btnFull">Tela cheia</button>
+    </div>
+  </div>
+  <iframe id="frame" src="about:blank" allowfullscreen></iframe>
+  <div class="progress" id="progress"></div>
+</div>
+
+<script>
+var MAX = 5;
+var countEl = document.getElementById('count');
+var sameTimeEl = document.getElementById('sameTime');
+var globalTimeEl = document.getElementById('globalTime');
+
+function updateVisibility() {
+  var n = parseInt(countEl.value) || 1;
+  if (n < 1) n = 1; if (n > MAX) n = MAX;
+  countEl.value = n;
+  for (var i = 1; i <= MAX; i++) {
+    var row = document.getElementById('row' + i) || document.querySelectorAll('.row')[i-1];
+    if (row) row.style.display = (i <= n) ? 'flex' : 'none';
+  }
+  var dis = sameTimeEl.checked;
+  for (var j = 1; j <= MAX; j++) {
+    var t = document.getElementById('t' + j);
+    if (t) { t.disabled = dis; t.style.opacity = dis ? 0.4 : 1; }
+  }
+  globalTimeEl.disabled = !dis;
+  globalTimeEl.style.opacity = dis ? 1 : 0.4;
+}
+
+countEl.addEventListener('input', updateVisibility);
+sameTimeEl.addEventListener('change', updateVisibility);
+
+var SAVE_KEY = 'painelRotativoConfig';
+function loadConfig() {
+  try {
+    var cfg = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!cfg) return;
+    for (var i = 1; i <= MAX; i++) {
+      if (cfg.urls && cfg.urls[i-1]) document.getElementById('url' + i).value = cfg.urls[i-1];
+      if (cfg.times && cfg.times[i-1]) document.getElementById('t' + i).value = cfg.times[i-1];
+    }
+    if (cfg.count) countEl.value = cfg.count;
+    if (typeof cfg.sameTime === 'boolean') sameTimeEl.checked = cfg.sameTime;
+    if (cfg.globalTime) globalTimeEl.value = cfg.globalTime;
+  } catch (e) {}
+}
+function saveConfig() {
+  var urls = [], times = [];
+  for (var i = 1; i <= MAX; i++) {
+    urls.push(document.getElementById('url' + i).value);
+    times.push(parseInt(document.getElementById('t' + i).value) || 30);
+  }
+  localStorage.setItem(SAVE_KEY, JSON.stringify({
+    urls: urls, times: times,
+    count: parseInt(countEl.value),
+    sameTime: sameTimeEl.checked,
+    globalTime: parseInt(globalTimeEl.value)
+  }));
+}
+
+document.getElementById('btnClear').addEventListener('click', function() {
+  if (!confirm('Limpar todas as configuracoes?')) return;
+  localStorage.removeItem(SAVE_KEY);
+  for (var i = 1; i <= MAX; i++) {
+    document.getElementById('url' + i).value = '';
+    document.getElementById('t' + i).value = 30;
+  }
+  countEl.value = 3; globalTimeEl.value = 30; sameTimeEl.checked = true;
+  updateVisibility();
+});
+
+var pages = [], current = 0, timer = null, paused = false, progStart = 0, progDur = 0;
+
+document.getElementById('btnStart').addEventListener('click', function() {
+  var n = parseInt(countEl.value);
+  var gt = parseInt(globalTimeEl.value) || 30;
+  pages = [];
+  for (var i = 1; i <= n; i++) {
+    var u = document.getElementById('url' + i).value.trim();
+    var t = parseInt(document.getElementById('t' + i).value) || 30;
+    if (!u) { alert('Preencha a URL da pagina ' + i); return; }
+    pages.push({ url: u, time: (sameTimeEl.checked ? gt : t) * 1000 });
+  }
+  saveConfig();
+  document.getElementById('config').classList.add('hidden');
+  document.getElementById('viewer').classList.remove('hidden');
+  current = 0; paused = false;
+  document.getElementById('btnPause').textContent = 'Pausar';
+  showPage(0);
+});
+
+function stopPres() {
+  clearTimeout(timer);
+  document.getElementById('frame').src = 'about:blank';
+  document.getElementById('viewer').classList.add('hidden');
+  document.getElementById('config').classList.remove('hidden');
+}
+
+function showPage(idx) {
+  clearTimeout(timer);
+  current = (idx + pages.length) % pages.length;
+  var p = pages[current];
+  document.getElementById('frame').src = p.url;
+  document.getElementById('status').textContent = 'Pagina ' + (current+1) + ' de ' + pages.length + ' - ' + Math.round(p.time/1000) + 's';
+  if (!paused) schedule(p.time);
+}
+
+function schedule(ms) {
+  progStart = Date.now(); progDur = ms;
+  animate();
+  timer = setTimeout(function() { showPage(current + 1); }, ms);
+}
+
+function animate() {
+  var bar = document.getElementById('progress');
+  function tick() {
+    if (paused) return;
+    var el = Date.now() - progStart;
+    var pct = Math.min(100, (el / progDur) * 100);
+    bar.style.width = pct + '%';
+    if (pct < 100) requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
+
+document.getElementById('btnNext').addEventListener('click', function() { showPage(current + 1); });
+document.getElementById('btnPrev').addEventListener('click', function() { showPage(current - 1); });
+document.getElementById('btnStop').addEventListener('click', stopPres);
+document.getElementById('btnPause').addEventListener('click', function() {
+  paused = !paused;
+  this.textContent = paused ? 'Continuar' : 'Pausar';
+  if (paused) clearTimeout(timer);
+  else schedule(pages[current].time);
+});
+document.getElementById('btnFull').addEventListener('click', function() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+  else document.exitFullscreen();
+});
+
+document.addEventListener('keydown', function(e) {
+  if (document.getElementById('viewer').classList.contains('hidden')) return;
+  if (e.key === 'Escape') stopPres();
+  if (e.key === 'ArrowRight') showPage(current + 1);
+  if (e.key === 'ArrowLeft') showPage(current - 1);
+  if (e.key === ' ') { e.preventDefault(); document.getElementById('btnPause').click(); }
+});
+
+loadConfig();
+updateVisibility();
+</script>
+</body>
+</html>
