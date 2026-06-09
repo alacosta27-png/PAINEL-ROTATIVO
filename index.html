@@ -7,13 +7,22 @@
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; width: 100%; overflow: hidden; font-family: Arial, sans-serif; background: #000; color: #fff; }
   #config { position: fixed; inset: 0; z-index: 10; background: linear-gradient(135deg, #1e3c72, #2a5298); display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto; }
-  .card { background: #fff; color: #222; border-radius: 14px; padding: 28px; width: 100%; max-width: 780px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .card { background: #fff; color: #222; border-radius: 14px; padding: 28px; width: 100%; max-width: 860px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
   .card h1 { font-size: 22px; margin-bottom: 6px; }
   .card .sub { color: #666; font-size: 14px; margin-bottom: 20px; }
-  .row { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
   .row .idx { width: 28px; height: 28px; border-radius: 50%; background: #2a5298; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; flex-shrink: 0; }
-  .row input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
-  .row input[type="number"] { width: 90px; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
+  .row input[type="text"] { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; min-width: 0; }
+  .row input[type="number"] { width: 76px; padding: 10px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; }
+  .row .zoom-wrap { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .row .zoom-wrap label { font-size: 12px; color: #666; white-space: nowrap; }
+  .row .zoom-wrap input[type="number"] { width: 66px; border-color: #6366f1; color: #4338ca; font-weight: 600; }
+  .col-label { font-size: 11px; color: #999; text-align: center; }
+  .header-row { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; padding: 0 2px; }
+  .header-row .spacer { width: 28px; flex-shrink: 0; }
+  .header-row .lbl-url { flex: 1; }
+  .header-row .lbl-t { width: 76px; text-align: center; }
+  .header-row .lbl-z { width: 70px; text-align: center; }
   .opts { margin-top: 18px; padding-top: 18px; border-top: 1px solid #eee; display: flex; gap: 18px; flex-wrap: wrap; align-items: center; }
   .opts .field { display: flex; align-items: center; gap: 8px; }
   .btns { margin-top: 22px; display: flex; gap: 10px; justify-content: flex-end; }
@@ -23,10 +32,12 @@
   .btn-danger { background: #dc2626; color: #fff; }
   .hint { color: #888; font-size: 12px; margin-top: 16px; display: block; }
   #viewer { position: fixed; inset: 0; background: #000; }
-  #viewer iframe { width: 100%; height: 100%; border: 0; }
+  #viewer .frame-wrap { position: absolute; inset: 0; overflow: hidden; }
+  #viewer iframe { border: 0; position: absolute; top: 0; left: 0; transform-origin: top left; }
   #topbar { position: fixed; top: 0; left: 0; right: 0; z-index: 5; background: rgba(0,0,0,.6); color: #fff; padding: 6px 14px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; opacity: 0; transition: opacity .3s; }
   body:hover #topbar { opacity: 1; }
   #topbar button { padding: 5px 12px; font-size: 12px; }
+  #zoom-badge { background: rgba(99,102,241,.8); color: #fff; padding: 2px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; margin-left: 8px; }
   .progress { position: fixed; bottom: 0; left: 0; height: 3px; background: #3b82f6; width: 0%; z-index: 6; }
   .hidden { display: none !important; }
 </style>
@@ -36,32 +47,64 @@
 <div id="config">
   <div class="card">
     <h1>Painel Rotativo - Google Sheets</h1>
-    <p class="sub">Cadastre de 1 a 5 paginas e defina o tempo de exibicao.</p>
+    <p class="sub">Cadastre de 1 a 5 páginas, defina o tempo e o zoom individual de cada uma.</p>
 
-    <div class="row"><div class="idx">1</div><input type="text" id="url1" placeholder="Cole aqui a URL da planilha 1"><input type="number" id="t1" min="3" value="30"><label>seg</label></div>
-    <div class="row"><div class="idx">2</div><input type="text" id="url2" placeholder="Cole aqui a URL da planilha 2"><input type="number" id="t2" min="3" value="30"><label>seg</label></div>
-    <div class="row" id="row3"><div class="idx">3</div><input type="text" id="url3" placeholder="Cole aqui a URL da planilha 3"><input type="number" id="t3" min="3" value="30"><label>seg</label></div>
-    <div class="row" id="row4"><div class="idx">4</div><input type="text" id="url4" placeholder="Cole aqui a URL da planilha 4"><input type="number" id="t4" min="3" value="30"><label>seg</label></div>
-    <div class="row" id="row5"><div class="idx">5</div><input type="text" id="url5" placeholder="Cole aqui a URL da planilha 5"><input type="number" id="t5" min="3" value="30"><label>seg</label></div>
+    <div class="header-row">
+      <div class="spacer"></div>
+      <div class="lbl-url col-label">URL</div>
+      <div class="lbl-t col-label">Tempo (s)</div>
+      <div class="lbl-z col-label" style="color:#4338ca;">Zoom (%)</div>
+    </div>
+
+    <div class="row">
+      <div class="idx">1</div>
+      <input type="text" id="url1" placeholder="Cole aqui a URL da página 1">
+      <input type="number" id="t1" min="3" value="30">
+      <div class="zoom-wrap"><input type="number" id="z1" min="10" max="300" value="100"><label>%</label></div>
+    </div>
+    <div class="row">
+      <div class="idx">2</div>
+      <input type="text" id="url2" placeholder="Cole aqui a URL da página 2">
+      <input type="number" id="t2" min="3" value="30">
+      <div class="zoom-wrap"><input type="number" id="z2" min="10" max="300" value="100"><label>%</label></div>
+    </div>
+    <div class="row" id="row3">
+      <div class="idx">3</div>
+      <input type="text" id="url3" placeholder="Cole aqui a URL da página 3">
+      <input type="number" id="t3" min="3" value="30">
+      <div class="zoom-wrap"><input type="number" id="z3" min="10" max="300" value="100"><label>%</label></div>
+    </div>
+    <div class="row" id="row4">
+      <div class="idx">4</div>
+      <input type="text" id="url4" placeholder="Cole aqui a URL da página 4">
+      <input type="number" id="t4" min="3" value="30">
+      <div class="zoom-wrap"><input type="number" id="z4" min="10" max="300" value="100"><label>%</label></div>
+    </div>
+    <div class="row" id="row5">
+      <div class="idx">5</div>
+      <input type="text" id="url5" placeholder="Cole aqui a URL da página 5">
+      <input type="number" id="t5" min="3" value="30">
+      <div class="zoom-wrap"><input type="number" id="z5" min="10" max="300" value="100"><label>%</label></div>
+    </div>
 
     <div class="opts">
-      <div class="field"><label for="count">Quantas paginas exibir:</label><input type="number" id="count" min="1" max="5" value="3"></div>
+      <div class="field"><label for="count">Quantas páginas exibir:</label><input type="number" id="count" min="1" max="5" value="3"></div>
       <div class="field"><input type="checkbox" id="sameTime" checked><label for="sameTime">Usar o mesmo tempo para todas</label></div>
       <div class="field"><label for="globalTime">Tempo (segundos):</label><input type="number" id="globalTime" min="3" value="30"></div>
     </div>
 
     <div class="btns">
       <button class="btn-secondary" id="btnClear">Limpar</button>
-      <button class="btn-primary" id="btnStart">Iniciar apresentacao</button>
+      <button class="btn-primary" id="btnStart">Iniciar apresentação</button>
     </div>
 
-    <span class="hint">Dica: no Google Sheets va em Arquivo - Compartilhar - Publicar na web. Pressione ESC durante a apresentacao para voltar.</span>
+    <span class="hint">Dica: no Google Sheets vá em Arquivo → Compartilhar → Publicar na web. Pressione ESC durante a apresentação para voltar. Zoom 100% = tamanho original, 75% = reduz, 150% = amplia.</span>
   </div>
 </div>
 
 <div id="viewer" class="hidden">
   <div id="topbar">
-    <span id="status">Pagina 1</span>
+    <span id="status">Página 1 <span id="zoom-badge">100%</span></span>
     <div>
       <button class="btn-secondary" id="btnPrev">&lt;</button>
       <button class="btn-secondary" id="btnPause">Pausar</button>
@@ -70,15 +113,17 @@
       <button class="btn-secondary" id="btnFull">Tela cheia</button>
     </div>
   </div>
-  <iframe id="frame" src="about:blank" allowfullscreen></iframe>
+  <div class="frame-wrap" id="frameWrap">
+    <iframe id="frame" src="about:blank" allowfullscreen></iframe>
+  </div>
   <div class="progress" id="progress"></div>
 </div>
 
 <script>
 var MAX = 5;
-var countEl = document.getElementById('count');
-var sameTimeEl = document.getElementById('sameTime');
-var globalTimeEl = document.getElementById('globalTime');
+var countEl     = document.getElementById('count');
+var sameTimeEl  = document.getElementById('sameTime');
+var globalTimeEl= document.getElementById('globalTime');
 
 function updateVisibility() {
   var n = parseInt(countEl.value) || 1;
@@ -101,27 +146,31 @@ countEl.addEventListener('input', updateVisibility);
 sameTimeEl.addEventListener('change', updateVisibility);
 
 var SAVE_KEY = 'painelRotativoConfig';
+
 function loadConfig() {
   try {
     var cfg = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!cfg) return;
     for (var i = 1; i <= MAX; i++) {
-      if (cfg.urls && cfg.urls[i-1]) document.getElementById('url' + i).value = cfg.urls[i-1];
-      if (cfg.times && cfg.times[i-1]) document.getElementById('t' + i).value = cfg.times[i-1];
+      if (cfg.urls  && cfg.urls[i-1]  !== undefined) document.getElementById('url' + i).value = cfg.urls[i-1];
+      if (cfg.times && cfg.times[i-1] !== undefined) document.getElementById('t'   + i).value = cfg.times[i-1];
+      if (cfg.zooms && cfg.zooms[i-1] !== undefined) document.getElementById('z'   + i).value = cfg.zooms[i-1];
     }
-    if (cfg.count) countEl.value = cfg.count;
+    if (cfg.count)    countEl.value      = cfg.count;
     if (typeof cfg.sameTime === 'boolean') sameTimeEl.checked = cfg.sameTime;
     if (cfg.globalTime) globalTimeEl.value = cfg.globalTime;
   } catch (e) {}
 }
+
 function saveConfig() {
-  var urls = [], times = [];
+  var urls = [], times = [], zooms = [];
   for (var i = 1; i <= MAX; i++) {
     urls.push(document.getElementById('url' + i).value);
     times.push(parseInt(document.getElementById('t' + i).value) || 30);
+    zooms.push(parseInt(document.getElementById('z' + i).value) || 100);
   }
   localStorage.setItem(SAVE_KEY, JSON.stringify({
-    urls: urls, times: times,
+    urls: urls, times: times, zooms: zooms,
     count: parseInt(countEl.value),
     sameTime: sameTimeEl.checked,
     globalTime: parseInt(globalTimeEl.value)
@@ -129,11 +178,12 @@ function saveConfig() {
 }
 
 document.getElementById('btnClear').addEventListener('click', function() {
-  if (!confirm('Limpar todas as configuracoes?')) return;
+  if (!confirm('Limpar todas as configurações?')) return;
   localStorage.removeItem(SAVE_KEY);
   for (var i = 1; i <= MAX; i++) {
     document.getElementById('url' + i).value = '';
-    document.getElementById('t' + i).value = 30;
+    document.getElementById('t'   + i).value = 30;
+    document.getElementById('z'   + i).value = 100;
   }
   countEl.value = 3; globalTimeEl.value = 30; sameTimeEl.checked = true;
   updateVisibility();
@@ -142,14 +192,15 @@ document.getElementById('btnClear').addEventListener('click', function() {
 var pages = [], current = 0, timer = null, paused = false, progStart = 0, progDur = 0;
 
 document.getElementById('btnStart').addEventListener('click', function() {
-  var n = parseInt(countEl.value);
+  var n  = parseInt(countEl.value);
   var gt = parseInt(globalTimeEl.value) || 30;
-  pages = [];
+  pages  = [];
   for (var i = 1; i <= n; i++) {
     var u = document.getElementById('url' + i).value.trim();
     var t = parseInt(document.getElementById('t' + i).value) || 30;
-    if (!u) { alert('Preencha a URL da pagina ' + i); return; }
-    pages.push({ url: u, time: (sameTimeEl.checked ? gt : t) * 1000 });
+    var z = parseInt(document.getElementById('z' + i).value) || 100;
+    if (!u) { alert('Preencha a URL da página ' + i); return; }
+    pages.push({ url: u, time: (sameTimeEl.checked ? gt : t) * 1000, zoom: z });
   }
   saveConfig();
   document.getElementById('config').classList.add('hidden');
@@ -158,6 +209,18 @@ document.getElementById('btnStart').addEventListener('click', function() {
   document.getElementById('btnPause').textContent = 'Pausar';
   showPage(0);
 });
+
+function applyZoom(zoom) {
+  var frame = document.getElementById('frame');
+  var wrap  = document.getElementById('frameWrap');
+  var scale = zoom / 100;
+  // Dimensiona o iframe maior que a tela e escala para caber
+  var W = window.innerWidth  / scale;
+  var H = window.innerHeight / scale;
+  frame.style.width     = W + 'px';
+  frame.style.height    = H + 'px';
+  frame.style.transform = 'scale(' + scale + ')';
+}
 
 function stopPres() {
   clearTimeout(timer);
@@ -171,9 +234,19 @@ function showPage(idx) {
   current = (idx + pages.length) % pages.length;
   var p = pages[current];
   document.getElementById('frame').src = p.url;
-  document.getElementById('status').textContent = 'Pagina ' + (current+1) + ' de ' + pages.length + ' - ' + Math.round(p.time/1000) + 's';
+  document.getElementById('status').innerHTML =
+    'Página ' + (current+1) + ' de ' + pages.length +
+    ' — ' + Math.round(p.time/1000) + 's' +
+    ' <span id="zoom-badge">' + p.zoom + '%</span>';
+  applyZoom(p.zoom);
   if (!paused) schedule(p.time);
 }
+
+window.addEventListener('resize', function() {
+  if (!document.getElementById('viewer').classList.contains('hidden')) {
+    applyZoom(pages[current].zoom);
+  }
+});
 
 function schedule(ms) {
   progStart = Date.now(); progDur = ms;
@@ -185,7 +258,7 @@ function animate() {
   var bar = document.getElementById('progress');
   function tick() {
     if (paused) return;
-    var el = Date.now() - progStart;
+    var el  = Date.now() - progStart;
     var pct = Math.min(100, (el / progDur) * 100);
     bar.style.width = pct + '%';
     if (pct < 100) requestAnimationFrame(tick);
@@ -209,9 +282,9 @@ document.getElementById('btnFull').addEventListener('click', function() {
 
 document.addEventListener('keydown', function(e) {
   if (document.getElementById('viewer').classList.contains('hidden')) return;
-  if (e.key === 'Escape') stopPres();
-  if (e.key === 'ArrowRight') showPage(current + 1);
-  if (e.key === 'ArrowLeft') showPage(current - 1);
+  if (e.key === 'Escape')      stopPres();
+  if (e.key === 'ArrowRight')  showPage(current + 1);
+  if (e.key === 'ArrowLeft')   showPage(current - 1);
   if (e.key === ' ') { e.preventDefault(); document.getElementById('btnPause').click(); }
 });
 
